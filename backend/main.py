@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 import models
 from parser import parse_pcap
+from detector import detect
 from database import Base, engine, get_db
 
 Base.metadata.create_all(engine)  # creates any missing tables
@@ -52,8 +53,11 @@ def upload_pcap(file: UploadFile = File(...), db: Session = Depends(get_db)):
     db.add(session)
     db.flush()  # gives the session its id
     db.add_all(models.TrafficRecord(session_id=session.id, **r) for r in rows)
+    alerts = detect(rows)
+    db.add_all(models.Alert(session_id=session.id, **a) for a in alerts)
     db.commit()
-    return {"session_id": session.id, "total_records": len(rows)}
+    return {"session_id": session.id, "total_records": len(rows),
+            "total_alerts": len(alerts)}
 
 
 @app.get("/api/sessions/{session_id}/records")
@@ -66,3 +70,6 @@ def list_records(session_id: int, db: Session = Depends(get_db)):
         .limit(100)
     )
     return db.scalars(query).all()
+@app.get("/api/alerts")
+def list_alerts(db: Session = Depends(get_db)):
+    return db.scalars(select(models.Alert).order_by(models.Alert.id.desc())).all()

@@ -29,4 +29,17 @@ class TrafficRecord(Base):
     source_port: Mapped[int | None]
     destination_port: Mapped[int | None]
     packet_length: Mapped[int]
+
+class Alert(Base):
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("analysis_sessions.id"))
+    alert_type: Mapped[str]
+    source_ip: Mapped[str]
+    destination_ip: Mapped[str | None]
+    severity: Mapped[str]
+    reason: Mapped[str]
+    event_time: Mapped[datetime]
+    status: Mapped[str] = mapped_column(default="open")
     
