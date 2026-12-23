@@ -1,9 +1,10 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import models
+from parser import parse_pcap
 from database import Base, engine, get_db
 
 Base.metadata.create_all(engine)  # creates any missing tables
@@ -26,4 +27,42 @@ def health():
 @app.get("/api/sessions")
 def list_sessions(db: Session = Depends(get_db)):
     query = select(models.AnalysisSession).order_by(models.AnalysisSession.id.desc())
+    return db.scalars(query).all()
+
+MAX_BYTES = 20 * 1024 * 1024  # 20 MB
+
+
+@app.post("/api/upload/pcap")
+def upload_pcap(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename.lower().endswith((".pcap", ".pcapng")):
+        raise HTTPException(400, "Please upload a .pcap or .pcapng file")
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "File is larger than 20 MB")
+    try:
+        rows = parse_pcap(data)
+    except Exception:
+        raise HTTPException(400, "This is not a readable capture file")
+    if not rows:
+        raise HTTPException(400, "No IP packets found in this file")
+
+    session = models.AnalysisSession(
+        source_type="pcap", input_name=file.filename, total_records=len(rows)
+    )
+    db.add(session)
+    db.flush()  # gives the session its id
+    db.add_all(models.TrafficRecord(session_id=session.id, **r) for r in rows)
+    db.commit()
+    return {"session_id": session.id, "total_records": len(rows)}
+
+
+@app.get("/api/sessions/{session_id}/records")
+def list_records(session_id: int, db: Session = Depends(get_db)):
+    if db.get(models.AnalysisSession, session_id) is None:
+        raise HTTPException(404, "Session not found")
+    query = (
+        select(models.TrafficRecord)
+        .where(models.TrafficRecord.session_id == session_id)
+        .limit(100)
+    )
     return db.scalars(query).all()

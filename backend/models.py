@@ -17,6 +17,7 @@ class AnalysisSession(Base):
 
 
 class TrafficRecord(Base):
+    tcp_flags: Mapped[str | None]
     __tablename__ = "traffic_records"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -28,3 +29,4 @@ class TrafficRecord(Base):
     source_port: Mapped[int | None]
     destination_port: Mapped[int | None]
     packet_length: Mapped[int]
+    
