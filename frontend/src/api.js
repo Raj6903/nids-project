@@ -5,3 +5,12 @@ export async function get(path) {
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
 }
+
+export async function upload(path, file) {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(API + path, { method: "POST", body });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Upload failed (${res.status})`);
+  return data;
+}
