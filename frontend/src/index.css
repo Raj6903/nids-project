@@ -29,3 +29,4 @@ em.Medium { background: #78350f; }
 nav a { cursor: pointer; margin-bottom: 4px; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .success { border-color: #22c55e; }
+select { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 8px; border-radius: 8px; }

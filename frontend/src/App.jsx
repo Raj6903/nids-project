@@ -1,8 +1,9 @@
 import { useState } from "react";
 import Dashboard from "./Dashboard";
 import Upload from "./Upload";
+import Alerts from "./Alerts";
 
-const PAGES = { Dashboard, "Analyse Traffic": Upload };
+const PAGES = { Dashboard, "Analyse Traffic": Upload, Alerts };
 
 export default function App() {
   const [page, setPage] = useState("Dashboard");

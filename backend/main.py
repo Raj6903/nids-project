@@ -10,6 +10,8 @@ from detector import detect
 from database import Base, engine, get_db
 from collections import Counter
 from ml_service import load_metrics, predict_csv
+from typing import Literal
+from pydantic import BaseModel
 
 Base.metadata.create_all(engine)  # creates any missing tables
 
@@ -110,3 +112,15 @@ def model_metrics():
     except FileNotFoundError:
         raise HTTPException(404, "Train the model first")
 
+class StatusUpdate(BaseModel):
+    status: Literal["open", "acknowledged"]  # anything else is rejected
+
+
+@app.patch("/api/alerts/{alert_id}")
+def update_alert(alert_id: int, body: StatusUpdate, db: Session = Depends(get_db)):
+    alert = db.get(models.Alert, alert_id)
+    if alert is None:
+        raise HTTPException(404, "Alert not found")
+    alert.status = body.status
+    db.commit()
+    return {"id": alert.id, "status": alert.status}
