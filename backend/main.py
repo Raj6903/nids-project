@@ -3,10 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+
 import models
 from parser import parse_pcap
 from detector import detect
 from database import Base, engine, get_db
+from collections import Counter
+from ml_service import load_metrics, predict_csv
 
 Base.metadata.create_all(engine)  # creates any missing tables
 
@@ -73,3 +76,37 @@ def list_records(session_id: int, db: Session = Depends(get_db)):
 @app.get("/api/alerts")
 def list_alerts(db: Session = Depends(get_db)):
     return db.scalars(select(models.Alert).order_by(models.Alert.id.desc())).all()
+
+@app.post("/api/upload/csv")
+def upload_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename.lower().endswith(".csv"):
+        raise HTTPException(400, "Please upload a .csv file")
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "File is larger than 20 MB")
+    try:
+        rows = predict_csv(data)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    session = models.AnalysisSession(
+        source_type="csv", input_name=file.filename, total_records=len(rows))
+    db.add(session)
+    db.flush()
+    db.add_all(models.FlowPrediction(session_id=session.id, predicted=p, actual=a)
+               for p, a in rows)
+    db.commit()
+
+    known = [(p, a) for p, a in rows if a is not None]
+    accuracy = sum(p == a for p, a in known) / len(known) if known else None
+    return {"session_id": session.id, "total_records": len(rows),
+            "predictions": Counter(p for p, _ in rows), "accuracy": accuracy}
+
+
+@app.get("/api/model/metrics")
+def model_metrics():
+    try:
+        return load_metrics()
+    except FileNotFoundError:
+        raise HTTPException(404, "Train the model first")
+

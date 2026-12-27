@@ -42,4 +42,12 @@ class Alert(Base):
     reason: Mapped[str]
     event_time: Mapped[datetime]
     status: Mapped[str] = mapped_column(default="open")
-    
+
+class FlowPrediction(Base):
+    __tablename__ = "flow_predictions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("analysis_sessions.id"))
+    predicted: Mapped[str]
+    actual: Mapped[str | None]
+
