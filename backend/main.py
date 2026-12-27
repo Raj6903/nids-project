@@ -12,6 +12,7 @@ from collections import Counter
 from ml_service import load_metrics, predict_csv
 from typing import Literal
 from pydantic import BaseModel
+from capture import LiveCapture
 
 Base.metadata.create_all(engine)  # creates any missing tables
 
@@ -124,3 +125,52 @@ def update_alert(alert_id: int, body: StatusUpdate, db: Session = Depends(get_db
     alert.status = body.status
     db.commit()
     return {"id": alert.id, "status": alert.status}
+live = LiveCapture()
+
+
+def save_packets(db, source_type, name, rows):
+    session = models.AnalysisSession(
+        source_type=source_type, input_name=name, total_records=len(rows))
+    db.add(session)
+    db.flush()
+    db.add_all(models.TrafficRecord(session_id=session.id, **r) for r in rows)
+    alerts = detect(rows)
+    db.add_all(models.Alert(session_id=session.id, **a) for a in alerts)
+    db.commit()
+    return {"session_id": session.id, "total_records": len(rows),
+            "total_alerts": len(alerts)}
+
+
+@app.post("/api/capture/start")
+def start_capture():
+    if live.sniffer:
+        raise HTTPException(409, "A capture is already active")
+    try:
+        live.start()
+    except Exception as e:
+        raise HTTPException(500, f"Capture failed: {e!r}")
+    return {"message": "Capture started"}
+
+
+@app.get("/api/capture/status")
+def capture_status():
+    rows = list(live.rows)
+    error = getattr(live.sniffer, "exception", None)
+    return {
+        "active": live.sniffer is not None,
+        "packets": len(rows),
+        "protocols": Counter(r["protocol"] for r in rows),
+        "alerts": detect(rows),
+        "recent": rows[-10:][::-1],
+        "error": str(error) if error else None,
+    }
+
+
+@app.post("/api/capture/stop")
+def stop_capture(db: Session = Depends(get_db)):
+    if not live.sniffer:
+        raise HTTPException(409, "No capture is active")
+    rows = live.stop()
+    if not rows:
+        raise HTTPException(400, "No packets were captured")
+    return save_packets(db, "live", "Live capture", rows)
