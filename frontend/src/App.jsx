@@ -3,8 +3,9 @@ import Dashboard from "./Dashboard";
 import Upload from "./Upload";
 import Alerts from "./Alerts";
 import LiveCapture from "./LiveCapture";
+import History from "./History";
 
-const PAGES = { Dashboard, "Live Capture": LiveCapture, "Analyse Traffic": Upload, Alerts };
+const PAGES = { Dashboard, "Live Capture": LiveCapture, "Analyse Traffic": Upload, Alerts, History };
 
 export default function App() {
   const [page, setPage] = useState("Dashboard");

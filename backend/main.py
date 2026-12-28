@@ -1,6 +1,6 @@
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 
@@ -67,15 +67,18 @@ def upload_pcap(file: UploadFile = File(...), db: Session = Depends(get_db)):
 
 
 @app.get("/api/sessions/{session_id}/records")
-def list_records(session_id: int, db: Session = Depends(get_db)):
+def list_records(session_id: int, protocol: str = "", ip: str = "",
+                 db: Session = Depends(get_db)):
     if db.get(models.AnalysisSession, session_id) is None:
         raise HTTPException(404, "Session not found")
-    query = (
-        select(models.TrafficRecord)
-        .where(models.TrafficRecord.session_id == session_id)
-        .limit(100)
-    )
-    return db.scalars(query).all()
+    record = models.TrafficRecord
+    query = select(record).where(record.session_id == session_id)
+    if protocol:
+        query = query.where(record.protocol == protocol)
+    if ip:
+        query = query.where(or_(record.source_ip.contains(ip),
+                                record.destination_ip.contains(ip)))
+    return db.scalars(query.limit(200)).all()
 @app.get("/api/alerts")
 def list_alerts(db: Session = Depends(get_db)):
     return db.scalars(select(models.Alert).order_by(models.Alert.id.desc())).all()
