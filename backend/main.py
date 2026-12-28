@@ -1,6 +1,6 @@
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 
@@ -177,3 +177,15 @@ def stop_capture(db: Session = Depends(get_db)):
     if not rows:
         raise HTTPException(400, "No packets were captured")
     return save_packets(db, "live", "Live capture", rows)
+
+@app.get("/api/stats")
+def traffic_stats(db: Session = Depends(get_db)):
+    record = models.TrafficRecord
+
+    def top(column, limit):
+        count = func.count()
+        query = select(column, count).group_by(column).order_by(count.desc()).limit(limit)
+        return [{"name": n, "packets": c} for n, c in db.execute(query)]
+
+    return {"protocols": top(record.protocol, 4),
+            "sources": top(record.source_ip, 5)}

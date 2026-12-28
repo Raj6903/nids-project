@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer,
          Tooltip, XAxis, YAxis } from "recharts";
 import { get } from "./api";
+import TrafficStats from "./TrafficStats";
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
@@ -57,7 +58,7 @@ export default function Dashboard() {
             <BarChart data={severity}>
               <XAxis dataKey="level" stroke="#94a3b8" />
               <YAxis allowDecimals={false} stroke="#94a3b8" />
-              <Tooltip contentStyle={{ background: "#0f172a" }} />
+              <Tooltip contentStyle={{ background: "#0f172a" }} cursor={{ fill: "#334155" }} />
               <Bar dataKey="alerts" fill="#f97316" />
             </BarChart>
           </ResponsiveContainer>
@@ -78,6 +79,8 @@ export default function Dashboard() {
           </ResponsiveContainer>
         </div>
       </div>
+      
+      <TrafficStats />
 
       <div className="card table">
         <h2>Recent alerts</h2>
