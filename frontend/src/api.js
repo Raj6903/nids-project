@@ -14,3 +14,10 @@ export async function upload(path, file) {
   if (!res.ok) throw new Error(data.detail || `Upload failed (${res.status})`);
   return data;
 }
+
+export async function post(path) {
+  const res = await fetch(API + path, { method: "POST" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
